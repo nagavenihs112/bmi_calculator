@@ -27,7 +27,7 @@ jobs:
 
       - name: Verify executable JAR
         run: |
-          jar tf target/bmi_calculator-0.0.1-SNAPSHOT.jar | grep 'com/example/bmi_calculator/BMICalculator.class'
+          jar tf target/bmi_calculator-0.0.1-SNAPSHOT.jar | grep 'com/emaple/bmi_calculator/BMICalculator.class'
 
       - name: Build Docker image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

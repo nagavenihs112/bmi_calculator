@@ -64,7 +64,7 @@
     <configuration>
         <archive>
             <manifest>
-                <mainClass>com.example.bmi_calculator.BMICalculator</mainClass>
+                <mainClass>com.emaple.bmi_calculator.BMICalculator</mainClass>
             </manifest>
         </archive>
     </configuration>

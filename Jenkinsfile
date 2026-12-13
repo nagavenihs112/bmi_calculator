@@ -29,12 +29,13 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 echo 'Building BMI Calculator Docker image'
+
                 bat 'docker build -t nagavenihs112/bmi-demo:jenkins-bmi .'
             }
         }
 
-        // Stage 4: Login and push image to Docker Hub
-        stage('Push to Docker Hub') {
+        // Stage 4: Diagnose Docker Hub credentials
+        stage('Check Docker Hub Credentials') {
             steps {
                 withCredentials([
                     usernamePassword(
@@ -43,34 +44,21 @@ pipeline {
                         passwordVariable: 'DOCKERHUB_TOKEN'
                     )
                 ]) {
-                    script {
-                        try {
-                            echo 'Logging in to Docker Hub'
+                    powershell '''
+                        Write-Host "===== DOCKER CREDENTIAL CHECK ====="
 
-                            powershell '''
-                                $ErrorActionPreference = 'Stop'
+                        Write-Host "Username: $env:DOCKERHUB_USERNAME"
 
-                                $env:DOCKERHUB_TOKEN | docker login `
-                                    --username $env:DOCKERHUB_USERNAME `
-                                    --password-stdin
-
-                                if ($LASTEXITCODE -ne 0) {
-                                    throw "Docker Hub login failed"
-                                }
-                            '''
-
-                            echo 'Docker Hub login successful'
-
-                            echo 'Pushing BMI Calculator image to Docker Hub'
-                            bat 'docker push nagavenihs112/bmi-demo:jenkins-bmi'
-
-                            echo 'Docker image pushed successfully'
-
-                        } finally {
-                            echo 'Cleaning up Docker Hub login session'
-                            bat 'docker logout'
+                        if ([string]::IsNullOrWhiteSpace($env:DOCKERHUB_TOKEN)) {
+                            Write-Host "Token status: EMPTY"
+                            exit 1
                         }
-                    }
+
+                        Write-Host "Token status: PRESENT"
+                        Write-Host "Token length: $($env:DOCKERHUB_TOKEN.Length)"
+
+                        Write-Host "===== END CHECK ====="
+                    '''
                 }
             }
         }
@@ -78,10 +66,10 @@ pipeline {
 
     post {
         success {
-            echo 'BMI Calculator pipeline completed successfully!'
-            echo 'Maven build successful!'
-            echo 'JUnit tests passed!'
-            echo 'Docker image pushed to Docker Hub!'
+            echo 'BMI Calculator build and test completed successfully!'
+            echo 'Docker image created successfully!'
+            echo 'Docker credential diagnostic completed.'
+            echo 'Check the console output for credential details.'
         }
 
         failure {

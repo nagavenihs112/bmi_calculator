@@ -29,7 +29,6 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 echo 'Building BMI Calculator Docker image'
-
                 bat 'docker build -t nagavenihs112/bmi-demo:jenkins-bmi .'
             }
         }
@@ -37,8 +36,6 @@ pipeline {
         // Stage 4: Login and push image to Docker Hub
         stage('Push to Docker Hub') {
             steps {
-                echo 'Logging in to Docker Hub'
-
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'dockerhub-credentials',
@@ -46,27 +43,34 @@ pipeline {
                         passwordVariable: 'DOCKERHUB_TOKEN'
                     )
                 ]) {
-                    powershell '''
-                        $ErrorActionPreference = 'Stop'
+                    script {
+                        try {
+                            echo 'Logging in to Docker Hub'
 
-                        $env:DOCKERHUB_TOKEN |
-                            docker login --username $env:DOCKERHUB_USERNAME --password-stdin
+                            powershell '''
+                                $ErrorActionPreference = 'Stop'
 
-                        if ($LASTEXITCODE -ne 0) {
-                            exit $LASTEXITCODE
+                                $env:DOCKERHUB_TOKEN | docker login `
+                                    --username $env:DOCKERHUB_USERNAME `
+                                    --password-stdin
+
+                                if ($LASTEXITCODE -ne 0) {
+                                    throw "Docker Hub login failed"
+                                }
+                            '''
+
+                            echo 'Docker Hub login successful'
+
+                            echo 'Pushing BMI Calculator image to Docker Hub'
+                            bat 'docker push nagavenihs112/bmi-demo:jenkins-bmi'
+
+                            echo 'Docker image pushed successfully'
+
+                        } finally {
+                            echo 'Cleaning up Docker Hub login session'
+                            bat 'docker logout'
                         }
-                    '''
-
-                    echo 'Successfully logged in to Docker Hub'
-
-                    bat 'docker push nagavenihs112/bmi-demo:jenkins-bmi'
-                }
-            }
-
-            post {
-                always {
-                    echo 'Cleaning up Docker Hub login session'
-                    bat 'docker logout'
+                    }
                 }
             }
         }
@@ -82,6 +86,10 @@ pipeline {
 
         failure {
             echo 'Pipeline failed. Check the Jenkins console output.'
+        }
+
+        always {
+            echo 'Pipeline execution completed.'
         }
     }
 }

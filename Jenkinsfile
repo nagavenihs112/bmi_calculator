@@ -8,7 +8,7 @@ pipeline {
 
     stages {
 
-        // Stage 1: Checkout source code from GitHub
+        // Stage 1: Checkout GitHub
         stage('Checkout GitHub') {
             steps {
                 echo 'Getting source code from GitHub'
@@ -16,7 +16,7 @@ pipeline {
             }
         }
 
-        // Stage 2: Build Maven project and execute JUnit tests
+        // Stage 2: Build Maven project and run JUnit tests
         stage('Build and Test') {
             steps {
                 echo 'Building Maven project and running JUnit tests'
@@ -33,8 +33,8 @@ pipeline {
             }
         }
 
-        // Stage 4: Diagnose Docker Hub credentials
-        stage('Check Docker Hub Credentials') {
+        // Stage 4: Login and push to Docker Hub
+        stage('Push to Docker Hub') {
             steps {
                 withCredentials([
                     usernamePassword(
@@ -43,21 +43,30 @@ pipeline {
                         passwordVariable: 'DOCKERHUB_TOKEN'
                     )
                 ]) {
-                    powershell '''
-                        Write-Host "===== DOCKER CREDENTIAL CHECK ====="
+                    script {
+                        try {
+                            echo 'Logging in to Docker Hub'
 
-                        Write-Host "Username: $env:DOCKERHUB_USERNAME"
+                            bat '''
+                                @echo off
+                                echo %DOCKERHUB_TOKEN%| docker login --username %DOCKERHUB_USERNAME% --password-stdin
 
-                        if ([string]::IsNullOrWhiteSpace($env:DOCKERHUB_TOKEN)) {
-                            Write-Host "Token status: EMPTY"
-                            exit 1
+                                if errorlevel 1 exit /b 1
+                            '''
+
+                            echo 'Docker Hub login successful'
+
+                            echo 'Pushing image to Docker Hub'
+
+                            bat 'docker push nagavenihs112/bmi-demo:jenkins-bmi'
+
+                            echo 'Docker image pushed successfully!'
+
+                        } finally {
+                            echo 'Logging out from Docker Hub'
+                            bat 'docker logout'
                         }
-
-                        Write-Host "Token status: PRESENT"
-                        Write-Host "Token length: $($env:DOCKERHUB_TOKEN.Length)"
-
-                        Write-Host "===== END CHECK ====="
-                    '''
+                    }
                 }
             }
         }
@@ -65,14 +74,14 @@ pipeline {
 
     post {
         success {
-            echo 'BMI Calculator build and test completed successfully!'
-            echo 'Docker image created successfully!'
-            echo 'Docker credential diagnostic completed.'
-            echo 'Check the console output for credential details.'
+            echo 'BMI Calculator pipeline completed successfully!'
+            echo 'Maven build successful!'
+            echo 'All JUnit tests passed!'
+            echo 'Docker image pushed to Docker Hub!'
         }
 
         failure {
-            echo 'Pipeline failed. Check the Jenkins console output.'
+            echo 'Pipeline failed. Check the Console Output.'
         }
 
         always {

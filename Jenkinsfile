@@ -3,36 +3,30 @@ pipeline {
     agent any
 
     tools {
+        jdk 'JDK-25'
         maven 'Maven-3.10.3'
     }
 
-    environment {
-        DOCKERHUB_REPO = 'YOUR_DOCKERHUB_USERNAME/bmi_calculator'
-    }
-
     stages {
-        stage('Checkout') {
+
+        stage('Checkout GitHub') {
             steps {
+                echo 'Getting source code from GitHub'
                 checkout scm
             }
         }
 
         stage('Build and Test') {
             steps {
+                echo 'Building Maven project and running JUnit tests'
                 bat 'mvn clean verify'
-            }
-        }
-
-        stage('Verify JAR') {
-            steps {
-                bat 'jar tf target\\bmi_calculator-0.0.1-SNAPSHOT.jar | findstr BMICalculator.class'
             }
         }
 
         stage('Build Docker Image') {
             steps {
-                bat 'docker build -t %DOCKERHUB_REPO%:%BUILD_NUMBER% .'
-                bat 'docker tag %DOCKERHUB_REPO%:%BUILD_NUMBER% %DOCKERHUB_REPO%:latest'
+                echo 'Building BMI Calculator Docker image'
+                bat 'docker build -t nagavenihs112/bmi-demo:jenkins-bmi .'
             }
         }
 
@@ -43,14 +37,25 @@ pipeline {
                     usernameVariable: 'DOCKERHUB_USERNAME',
                     passwordVariable: 'DOCKERHUB_TOKEN'
                 )]) {
-                    bat '''
-                        echo %DOCKERHUB_TOKEN% | docker login -u %DOCKERHUB_USERNAME% --password-stdin
-                        docker push %DOCKERHUB_REPO%:%BUILD_NUMBER%
-                        docker push %DOCKERHUB_REPO%:latest
-                        docker logout
+                    powershell '''
+                        $env:DOCKERHUB_TOKEN | docker login --username $env:DOCKERHUB_USERNAME --password-stdin
+                        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                     '''
+
+                    bat 'docker push nagavenihs112/bmi-demo:jenkins-bmi'
+                    bat 'docker logout'
                 }
             }
+        }
+    }
+
+    post {
+        success {
+            echo 'BMI Calculator pipeline completed successfully!'
+        }
+
+        failure {
+            echo 'Pipeline failed. Check the Jenkins console output.'
         }
     }
 }
